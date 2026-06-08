@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String       @id @default(cuid())
+  name        String
+  email       String       @unique
+  passwordHash String?
+  accountRole AccountRole  @default(USER)
+  avatarColor String       @default("#2f7d4f")
+  memberships Membership[]
+  predictions Prediction[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model Room {
+  id          String       @id @default(cuid())
+  name        String
+  inviteCode  String       @unique
+  description String?
+  ownerName   String
+  memberships Membership[]
+  predictions Prediction[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model Membership {
+  id        String   @id @default(cuid())
+  role      Role     @default(PARTICIPANT)
+  userId    String
+  roomId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, roomId])
+}
+
+model Team {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  code      String   @unique
+  flag      String
+  confed    String?
+  group     String?
+  fifaRank  Int?
+  rating    Int      @default(1500)
+  attack    Float    @default(1)
+  defense   Float    @default(1)
+  qualified Boolean  @default(true)
+  apiSource String?
+  apiId     String?
+  homeGames Match[]  @relation("HomeTeam")
+  awayGames Match[]  @relation("AwayTeam")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Match {
+  id              String       @id @default(cuid())
+  stage           String
+  startsAt        DateTime
+  homeTeamId      String
+  awayTeamId      String
+  homeScore       Int?
+  awayScore       Int?
+  isFinished      Boolean      @default(false)
+  homeTeam        Team         @relation("HomeTeam", fields: [homeTeamId], references: [id])
+  awayTeam        Team         @relation("AwayTeam", fields: [awayTeamId], references: [id])
+  predictions     Prediction[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([startsAt])
+  @@unique([homeTeamId, awayTeamId, stage])
+}
+
+model Prediction {
+  id              String   @id @default(cuid())
+  userId          String
+  roomId          String
+  matchId         String
+  predictedHome   Int
+  predictedAway   Int
+  basePoints      Int      @default(0)
+  bonusPoints     Int      @default(0)
+  streakBonus     Int      @default(0)
+  totalPoints     Int      @default(0)
+  scoringNotes    String   @default("")
+  submittedAt     DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room            Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  match           Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roomId, matchId])
+  @@index([roomId, totalPoints])
+}
+
+enum Role {
+  OWNER
+  PARTICIPANT
+}
+
+enum AccountRole {
+  USER
+  ADMIN
+}
